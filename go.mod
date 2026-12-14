@@ -4,7 +4,7 @@ go 1.27.3
 
 require (
 	github.com/mark3labs/mcp-go v1.5.0
-	github.com/rae-api-com/go-rae v0.10.0
+	github.com/rae-api-com/go-rae v0.11.0
 	github.com/rs/zerolog v1.35.1
 )
 

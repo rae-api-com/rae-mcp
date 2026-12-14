@@ -53,6 +53,44 @@ func NewRaeMCPServer(logger zerolog.Logger) *RaeMCPServer {
 		),
 	), newHandleGetRandomWordTool(logger))
 
+	mcpServer.AddTool(mcp.NewTool("search_lemario",
+		mcp.WithDescription(
+			"List the lemmas of the RAE dictionary that match a pattern, a length and a difficulty. "+
+				"Useful for crosswords and word games",
+		),
+		mcp.WithString("pattern",
+			mcp.Description(
+				"Shape of the word: '_' or '?' is one character and '*' any run of characters, "+
+					"e.g. 'c_s_' or '*ción'. Tildes are ignored",
+			),
+		),
+		mcp.WithNumber("length",
+			mcp.Description("Exact number of letters"),
+		),
+		mcp.WithString("difficulty",
+			mcp.Description("Usage frequency band of the word"),
+			mcp.Enum("easy", "medium", "hard", "very_hard"),
+		),
+		mcp.WithNumber("limit",
+			mcp.Description("Lemmas per page (default 100, at most 1000)"),
+		),
+		mcp.WithNumber("offset",
+			mcp.Description("Lemmas to skip"),
+		),
+	), newHandleSearchLemarioTool(logger))
+
+	mcpServer.AddTool(mcp.NewTool("word_exists",
+		mcp.WithDescription(
+			"Tell whether the RAE dictionary has each word, inflected forms included. "+
+				"Returns the official spelling and whether the word is a lemma",
+		),
+		mcp.WithArray("words",
+			mcp.Description("Words to check, at most 100"),
+			mcp.WithStringItems(),
+			mcp.Required(),
+		),
+	), newHandleWordExistsTool(logger))
+
 	return &RaeMCPServer{
 		server: mcpServer,
 	}

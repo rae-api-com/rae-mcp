@@ -4,9 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strconv"
 
 	"github.com/mark3labs/mcp-go/mcp"
+	"github.com/rae-api-com/go-rae"
 	"github.com/rs/zerolog"
 )
 
@@ -157,36 +157,15 @@ func newHandleGetRandomWordTool(
 	logger zerolog.Logger,
 ) func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		args := request.GetArguments()
-
-		// Parse optional min_length parameter
-		var minLength *int
-		if minLengthStr, ok := args["min_length"].(string); ok && minLengthStr != "" {
-			if val, err := strconv.Atoi(minLengthStr); err == nil && val > 0 {
-				minLength = &val
-			}
-		} else if minLengthFloat, ok := args["min_length"].(float64); ok && minLengthFloat > 0 {
-			val := int(minLengthFloat)
-			minLength = &val
-		}
-
-		// Parse optional max_length parameter
-		var maxLength *int
-		if maxLengthStr, ok := args["max_length"].(string); ok && maxLengthStr != "" {
-			if val, err := strconv.Atoi(maxLengthStr); err == nil && val > 0 {
-				maxLength = &val
-			}
-		} else if maxLengthFloat, ok := args["max_length"].(float64); ok && maxLengthFloat > 0 {
-			val := int(maxLengthFloat)
-			maxLength = &val
-		}
+		minLength := request.GetInt("min_length", 0)
+		maxLength := request.GetInt("max_length", 0)
 
 		logger.Info().
-			Interface("min_length", minLength).
-			Interface("max_length", maxLength).
+			Int("min_length", minLength).
+			Int("max_length", maxLength).
 			Msg("Getting random word from RAE API")
 
-		randomWord, err := client.Random(ctx)
+		randomWord, err := client.Random(ctx, randomOptions(minLength, maxLength)...)
 		if err != nil {
 			logger.Error().Err(err).Msg("RAE API random word error")
 			return nil, fmt.Errorf("RAE API random word error: %v", err)
@@ -200,6 +179,81 @@ func newHandleGetRandomWordTool(
 		}
 
 		logger.Info().Msg("GetRandomWord successful")
+		return mcp.NewToolResultText(output), nil
+	}
+}
+
+// randomOptions bounds the length of a random word. A bound below 1 is not
+// sent.
+func randomOptions(minLength, maxLength int) []rae.RandomOption {
+	var opts []rae.RandomOption
+	if minLength > 0 {
+		opts = append(opts, rae.WithMinLength(minLength))
+	}
+	if maxLength > 0 {
+		opts = append(opts, rae.WithMaxLength(maxLength))
+	}
+	return opts
+}
+
+// newHandleSearchLemarioTool returns a tool that lists the lemmas of the
+// dictionary that match a pattern, a length and a difficulty.
+func newHandleSearchLemarioTool(
+	logger zerolog.Logger,
+) func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		query := rae.LemarioQuery{
+			Pattern:    request.GetString("pattern", ""),
+			Length:     request.GetInt("length", 0),
+			Difficulty: rae.Difficulty(request.GetString("difficulty", "")),
+			Limit:      request.GetInt("limit", 0),
+			Offset:     request.GetInt("offset", 0),
+		}
+
+		logger.Info().Interface("query", query).Msg("Searching the lemario in RAE API")
+		page, err := client.Lemario(ctx, query)
+		if err != nil {
+			logger.Error().Err(err).Msg("RAE API lemario error")
+			return nil, fmt.Errorf("RAE API lemario error: %v", err)
+		}
+
+		output, err := formatSearchResults(logger, page)
+		if err != nil {
+			logger.Error().Err(err).Msg("error formatting lemario page")
+			return nil, fmt.Errorf("error formatting lemario page: %v", err)
+		}
+
+		logger.Info().Int64("total", page.Total).Msg("SearchLemario successful")
+		return mcp.NewToolResultText(output), nil
+	}
+}
+
+// newHandleWordExistsTool returns a tool that tells whether the dictionary
+// has each of the given words.
+func newHandleWordExistsTool(
+	logger zerolog.Logger,
+) func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		words, err := request.RequireStringSlice("words")
+		if err != nil {
+			logger.Error().Err(err).Msg("missing words in handleWordExistsTool")
+			return nil, fmt.Errorf("missing words: %v", err)
+		}
+
+		logger.Info().Strs("words", words).Msg("Checking words in RAE API")
+		existences, err := client.Exists(ctx, words...)
+		if err != nil {
+			logger.Error().Err(err).Msg("RAE API exists error")
+			return nil, fmt.Errorf("RAE API exists error: %v", err)
+		}
+
+		output, err := formatSearchResults(logger, existences)
+		if err != nil {
+			logger.Error().Err(err).Msg("error formatting existences")
+			return nil, fmt.Errorf("error formatting existences: %v", err)
+		}
+
+		logger.Info().Msg("WordExists successful")
 		return mcp.NewToolResultText(output), nil
 	}
 }
