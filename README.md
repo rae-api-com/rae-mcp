@@ -45,6 +45,25 @@ The MCP server exposes the following tools to LLMs:
      - `word` (required): The word to look up
      - `lang` (optional): Language code (default: "es")
 
+3. `get_daily_word` - Get the word of the day
+
+4. `get_random_word` - Get a random word
+   - Parameters:
+     - `min_length` (optional): Minimum length of the word
+     - `max_length` (optional): Maximum length of the word
+
+5. `search_lemario` - List the lemmas that match a pattern, a length and a difficulty
+   - Parameters:
+     - `pattern` (optional): `_` or `?` is one character and `*` any run of characters (`c_s_`, `*ción`)
+     - `length` (optional): Exact number of letters
+     - `difficulty` (optional): `easy`, `medium`, `hard` or `very_hard`
+     - `limit` (optional): Lemmas per page (default 100, at most 1000)
+     - `offset` (optional): Lemmas to skip
+
+6. `word_exists` - Tell whether the dictionary has each word, inflected forms included
+   - Parameters:
+     - `words` (required): Words to check, at most 100
+
 ## Integration with LLMs
 
 This MCP server can be integrated with language models that support the Model Context Protocol, allowing them to access RAE's linguistic resources for improved Spanish language capabilities.
